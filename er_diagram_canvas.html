@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FreshMart ER Diagram Canvas</title>
+  <style>
+    :root {
+      --ink: #171717;
+      --muted: #5f626b;
+      --line: #141414;
+      --entity: #e8e1fb;
+      --relationship: #fff3c9;
+      --attribute: #dcffd7;
+      --panel: #f7f7f5;
+      --border: #d9d7d0;
+      --active: #2f6f6d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: #f4f3ef;
+    }
+
+    .app {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100vh;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(250, 250, 247, 0.96);
+      backdrop-filter: blur(10px);
+      z-index: 10;
+    }
+
+    .title {
+      min-width: 220px;
+      font-size: 16px;
+      font-weight: 760;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, select {
+      height: 34px;
+      border: 1px solid #c9c7bf;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+    }
+
+    button {
+      display: inline-grid;
+      place-items: center;
+      min-width: 36px;
+      padding: 0 10px;
+      cursor: pointer;
+    }
+
+    button:hover, select:hover { border-color: #9f9c92; }
+    button:active { transform: translateY(1px); }
+
+    select {
+      padding: 0 30px 0 10px;
+      cursor: pointer;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      min-height: 0;
+      background:
+        linear-gradient(90deg, rgba(0,0,0,0.045) 1px, transparent 1px),
+        linear-gradient(rgba(0,0,0,0.045) 1px, transparent 1px),
+        #ffffff;
+      background-size: 32px 32px;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+
+    svg.panning { cursor: grabbing; }
+
+    .edge {
+      stroke: var(--line);
+      stroke-width: 4;
+      stroke-linecap: square;
+      fill: none;
+      pointer-events: none;
+    }
+
+    .attribute-edge {
+      stroke: #a8a8a8;
+      stroke-width: 2;
+      opacity: 0.7;
+      fill: none;
+      pointer-events: none;
+    }
+
+    .entity rect {
+      fill: var(--entity);
+      stroke: var(--ink);
+      stroke-width: 4;
+      rx: 16;
+      ry: 16;
+      filter: drop-shadow(0 1px 0 rgba(0,0,0,0.08));
+    }
+
+    .relationship polygon {
+      fill: var(--relationship);
+      stroke: var(--ink);
+      stroke-width: 4;
+      filter: drop-shadow(0 1px 0 rgba(0,0,0,0.08));
+    }
+
+    .attribute ellipse {
+      fill: var(--attribute);
+      stroke: var(--ink);
+      stroke-width: 2.6;
+    }
+
+    .node text, .cardinality, .attribute text {
+      fill: #24242b;
+      dominant-baseline: middle;
+      text-anchor: middle;
+      pointer-events: none;
+    }
+
+    .entity text {
+      font-size: 30px;
+      font-weight: 500;
+    }
+
+    .relationship text {
+      font-size: 26px;
+      font-weight: 500;
+    }
+
+    .attribute text {
+      font-size: 15px;
+    }
+
+    .cardinality {
+      font-size: 26px;
+      paint-order: stroke;
+      stroke: #fff;
+      stroke-width: 8;
+      stroke-linejoin: round;
+      font-weight: 500;
+    }
+
+    .key-underline {
+      stroke: var(--ink);
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      pointer-events: none;
+    }
+
+    .node {
+      cursor: move;
+    }
+
+    .node.selected rect,
+    .node.selected polygon {
+      stroke: var(--active);
+      stroke-width: 5;
+    }
+
+    .legend {
+      pointer-events: none;
+    }
+
+    .legend text {
+      font-size: 22px;
+      fill: #181818;
+    }
+
+    .legend .heading {
+      font-size: 30px;
+      font-weight: 760;
+    }
+
+    .status {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.92);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 760px) {
+      .toolbar { align-items: flex-start; flex-direction: column; }
+      .title { min-width: 0; }
+      .controls { justify-content: flex-start; }
+      button, select { height: 32px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="toolbar">
+      <div class="title">FreshMart ER Diagram Canvas</div>
+      <div class="controls">
+        <select id="detailMode" title="Detail level">
+          <option value="architecture">Architecture</option>
+          <option value="pkfk">Primary & foreign keys</option>
+          <option value="keys">Key attributes</option>
+          <option value="all">All attributes</option>
+        </select>
+        <button id="zoomOut" title="Zoom out">-</button>
+        <button id="zoomIn" title="Zoom in">+</button>
+        <button id="fit" title="Fit view">Fit</button>
+        <button id="reset" title="Reset layout">Reset</button>
+        <button id="downloadSvg" title="Download SVG">SVG</button>
+        <button id="downloadPng" title="Download PNG">PNG</button>
+      </div>
+    </header>
+
+    <main class="canvas-wrap">
+      <svg id="canvas" viewBox="0 0 2400 1650" aria-label="Adjustable ER diagram canvas">
+        <defs>
+          <style>
+            .export-bg { fill: #ffffff; }
+          </style>
+        </defs>
+        <rect class="export-bg" x="-5000" y="-5000" width="12000" height="12000"></rect>
+        <g id="edges"></g>
+        <g id="attributes"></g>
+        <g id="nodes"></g>
+        <g id="labels"></g>
+        <g class="legend" transform="translate(80 86)">
+          <text class="heading" x="0" y="0">Typical Notations</text>
+          <text x="0" y="52">- Rectangle: entity</text>
+          <rect x="310" y="30" width="74" height="34" rx="4" fill="#e8e1fb" stroke="#171717" stroke-width="3"></rect>
+          <text x="0" y="96">- Diamond: relationship</text>
+          <polygon points="346,73 392,96 346,119 300,96" fill="#fff3c9" stroke="#171717" stroke-width="3"></polygon>
+          <text x="0" y="140">- Oval: attribute</text>
+          <ellipse cx="346" cy="140" rx="48" ry="18" fill="#dcffd7" stroke="#171717" stroke-width="3"></ellipse>
+          <text x="0" y="184">- Underscore: key</text>
+          <text x="346" y="184" font-size="18" dominant-baseline="middle" text-anchor="middle">ID</text>
+          <line x1="330" y1="199" x2="362" y2="199" stroke="#171717" stroke-width="3"></line>
+        </g>
+      </svg>
+      <div class="status" id="status">Zoom 100%</div>
+    </main>
+  </div>
+
+  <script>
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.getElementById("canvas");
+    const edgesLayer = document.getElementById("edges");
+    const attrsLayer = document.getElementById("attributes");
+    const nodesLayer = document.getElementById("nodes");
+    const labelsLayer = document.getElementById("labels");
+    const statusEl = document.getElementById("status");
+
+    const initialViewBox = { x: 0, y: 0, w: 2400, h: 1650 };
+    let viewBox = { ...initialViewBox };
+    let dragging = null;
+    let panning = null;
+    let selectedId = null;
+
+    const defaults = {
+      service_zones: { type: "entity", label: "service_zones", x: 1150, y: 130, w: 220, h: 70 },
+      customers: { type: "entity", label: "customers", x: 450, y: 310, w: 210, h: 90 },
+      customer_addresses: { type: "entity", label: "customer\naddresses", x: 890, y: 310, w: 260, h: 90 },
+      stores: { type: "entity", label: "stores", x: 1420, y: 310, w: 210, h: 90 },
+      suppliers: { type: "entity", label: "suppliers", x: 450, y: 610, w: 210, h: 90 },
+      product_categories: { type: "entity", label: "product\ncategories", x: 890, y: 610, w: 260, h: 90 },
+      products: { type: "entity", label: "products", x: 1420, y: 610, w: 210, h: 90 },
+      promotions: { type: "entity", label: "promotions", x: 1940, y: 610, w: 230, h: 90 },
+      orders: { type: "entity", label: "orders", x: 890, y: 930, w: 210, h: 90 },
+      order_items: { type: "entity", label: "order_items", x: 1420, y: 930, w: 240, h: 90 },
+      payments: { type: "entity", label: "payments", x: 240, y: 1230, w: 210, h: 90 },
+      deliveries: { type: "entity", label: "deliveries", x: 560, y: 1230, w: 210, h: 90 },
+      returns_refunds: { type: "entity", label: "returns\nrefunds", x: 860, y: 1230, w: 230, h: 90 },
+      customer_feedback: { type: "entity", label: "customer\nfeedback", x: 1160, y: 1230, w: 250, h: 90 },
+      inventory_snapshots: { type: "entity", label: "inventory\nsnapshots", x: 1480, y: 1230, w: 260, h: 90 },
+      stock_movements: { type: "entity", label: "stock\nmovements", x: 1980, y: 1230, w: 250, h: 90 },
+      purchase_orders: { type: "entity", label: "purchase\norders", x: 950, y: 1510, w: 230, h: 90 },
+      purchase_order_lines: { type: "entity", label: "purchase\norder_lines", x: 1330, y: 1510, w: 280, h: 90 },
+
+      rel_has: { type: "relationship", label: "has", x: 670, y: 310, w: 150, h: 120 },
+      rel_located_in: { type: "relationship", label: "located\nin", x: 1010, y: 210, w: 165, h: 120 },
+      rel_operates_in: { type: "relationship", label: "operates\nin", x: 1320, y: 210, w: 175, h: 120 },
+      rel_supplied_by: { type: "relationship", label: "supplied\nby", x: 1110, y: 500, w: 175, h: 120 },
+      rel_belongs_to: { type: "relationship", label: "belongs\nto", x: 1160, y: 610, w: 175, h: 120 },
+      rel_places: { type: "relationship", label: "places", x: 660, y: 790, w: 150, h: 120 },
+      rel_used_for: { type: "relationship", label: "used\nfor", x: 890, y: 735, w: 165, h: 130 },
+      rel_fulfilled_by: { type: "relationship", label: "fulfilled\nby", x: 1160, y: 790, w: 180, h: 120 },
+      rel_contains_order: { type: "relationship", label: "contains", x: 1160, y: 930, w: 185, h: 120 },
+      rel_includes: { type: "relationship", label: "includes", x: 1420, y: 775, w: 165, h: 115 },
+      rel_uses: { type: "relationship", label: "uses", x: 1690, y: 820, w: 150, h: 115 },
+      rel_paid_by: { type: "relationship", label: "paid\nby", x: 560, y: 1080, w: 165, h: 125 },
+      rel_delivered_by: { type: "relationship", label: "delivered\nby", x: 720, y: 1080, w: 185, h: 125 },
+      rel_returned_by: { type: "relationship", label: "returned\nby", x: 890, y: 1080, w: 185, h: 125 },
+      rel_reviewed_by: { type: "relationship", label: "reviewed\nby", x: 1055, y: 1080, w: 185, h: 125 },
+      rel_snapshot_at: { type: "relationship", label: "snapshot\nat", x: 1410, y: 795, w: 180, h: 120 },
+      rel_snapshot_of: { type: "relationship", label: "snapshot\nof", x: 1290, y: 1080, w: 180, h: 120 },
+      rel_placed_with: { type: "relationship", label: "placed\nwith", x: 690, y: 1180, w: 180, h: 120 },
+      rel_issued_by: { type: "relationship", label: "issued\nby", x: 1210, y: 1190, w: 170, h: 120 },
+      rel_contains_po: { type: "relationship", label: "contains", x: 1135, y: 1510, w: 185, h: 120 },
+      rel_orders: { type: "relationship", label: "orders", x: 1400, y: 1370, w: 150, h: 110 },
+      rel_movement_at: { type: "relationship", label: "movement\nat", x: 1720, y: 500, w: 190, h: 125 },
+      rel_movement_of: { type: "relationship", label: "movement\nof", x: 1710, y: 700, w: 190, h: 125 }
+    };
+
+    const nodes = JSON.parse(JSON.stringify(defaults));
+
+    const relations = [
+      { rel: "rel_has", a: "customers", b: "customer_addresses", ca: "1", cb: "N" },
+      { rel: "rel_located_in", a: "service_zones", b: "customer_addresses", ca: "1", cb: "N" },
+      { rel: "rel_operates_in", a: "service_zones", b: "stores", ca: "1", cb: "N" },
+      { rel: "rel_supplied_by", a: "suppliers", b: "products", ca: "1", cb: "N" },
+      { rel: "rel_belongs_to", a: "product_categories", b: "products", ca: "1", cb: "N" },
+      { rel: "rel_places", a: "customers", b: "orders", ca: "1", cb: "N" },
+      { rel: "rel_used_for", a: "customer_addresses", b: "orders", ca: "1", cb: "N" },
+      { rel: "rel_fulfilled_by", a: "stores", b: "orders", ca: "1", cb: "N" },
+      { rel: "rel_contains_order", a: "orders", b: "order_items", ca: "1", cb: "N" },
+      { rel: "rel_includes", a: "products", b: "order_items", ca: "1", cb: "N" },
+      { rel: "rel_uses", a: "promotions", b: "order_items", ca: "1", cb: "N" },
+      { rel: "rel_paid_by", a: "payments", b: "orders", ca: "1", cb: "1" },
+      { rel: "rel_delivered_by", a: "deliveries", b: "orders", ca: "1", cb: "1" },
+      { rel: "rel_returned_by", a: "orders", b: "returns_refunds", ca: "1", cb: "N" },
+      { rel: "rel_reviewed_by", a: "orders", b: "customer_feedback", ca: "1", cb: "N" },
+      { rel: "rel_snapshot_at", a: "stores", b: "inventory_snapshots", ca: "1", cb: "N" },
+      { rel: "rel_snapshot_of", a: "products", b: "inventory_snapshots", ca: "1", cb: "N" },
+      { rel: "rel_placed_with", a: "suppliers", b: "purchase_orders", ca: "1", cb: "N" },
+      { rel: "rel_issued_by", a: "stores", b: "purchase_orders", ca: "1", cb: "N" },
+      { rel: "rel_contains_po", a: "purchase_orders", b: "purchase_order_lines", ca: "1", cb: "N" },
+      { rel: "rel_orders", a: "products", b: "purchase_order_lines", ca: "1", cb: "N" },
+      { rel: "rel_movement_at", a: "stores", b: "stock_movements", ca: "1", cb: "N" },
+      { rel: "rel_movement_of", a: "products", b: "stock_movements", ca: "1", cb: "N" }
+    ];
+
+    const attributes = {
+      service_zones: ["zone_id", "zone_name", "city", "standard_fee", "target_minutes", "peak_capacity_orders"],
+      customers: ["customer_id", "first_name", "last_name", "email", "phone", "date_of_birth", "gender", "loyalty_tier", "membership_status", "acquisition_channel", "signup_date", "marketing_opt_in"],
+      customer_addresses: ["address_id", "customer_id", "zone_id", "address_line", "district", "city", "postal_code", "latitude", "longitude", "delivery_notes", "is_default"],
+      stores: ["store_id", "zone_id", "store_name", "store_format", "opening_date", "daily_order_capacity", "cold_storage_sqm", "staff_count"],
+      suppliers: ["supplier_id", "supplier_name", "country", "lead_time_days", "reliability_score", "cold_chain_certified"],
+      product_categories: ["category_id", "category_name", "storage_type", "default_shelf_life_days", "target_margin_pct", "base_demand_weight", "christmas_uplift_weight"],
+      products: ["product_id", "sku", "category_id", "supplier_id", "product_name", "brand", "unit_of_measure", "unit_cost", "list_price", "shelf_life_days", "reorder_point", "safety_stock", "temperature_min_c", "temperature_max_c", "substitution_group", "is_active"],
+      promotions: ["promotion_id", "promo_name", "campaign_type", "discount_pct", "funding_party", "start_date", "end_date", "channel", "objective"],
+      orders: ["order_id", "customer_id", "address_id", "store_id", "order_datetime", "order_status", "channel", "delivery_slot_start", "delivery_slot_end", "delivery_fee", "small_order_fee", "event_name"],
+      order_items: ["order_item_id", "order_id", "product_id", "promotion_id", "requested_quantity", "fulfilled_quantity", "unit_price", "discount_amount", "substitution_flag", "stockout_flag", "spoilage_at_pick_flag", "item_status"],
+      payments: ["payment_id", "order_id", "payment_datetime", "payment_method", "payment_status", "amount", "authorization_code"],
+      deliveries: ["delivery_id", "order_id", "courier_partner", "promised_minutes", "actual_minutes", "delivery_status", "temperature_breach_flag", "delay_reason"],
+      returns_refunds: ["return_id", "order_id", "return_datetime", "reason_code", "refund_amount", "resolved_flag"],
+      customer_feedback: ["feedback_id", "order_id", "rating", "nps_score", "complaint_category", "comment"],
+      inventory_snapshots: ["inventory_snapshot_id", "snapshot_date", "store_id", "product_id", "opening_stock_units", "received_units", "sold_units", "waste_units", "stockout_units", "stockout_order_count", "closing_stock_units"],
+      purchase_orders: ["purchase_order_id", "supplier_id", "store_id", "order_date", "expected_delivery_date", "actual_delivery_date", "po_status"],
+      purchase_order_lines: ["purchase_order_line_id", "purchase_order_id", "product_id", "ordered_units", "received_units", "unit_cost"],
+      stock_movements: ["stock_movement_id", "store_id", "product_id", "movement_datetime", "movement_type", "quantity_change", "reason"]
+    };
+
+    const keys = new Set([
+      "service_zones.zone_id", "customers.customer_id", "customer_addresses.address_id", "stores.store_id",
+      "suppliers.supplier_id", "product_categories.category_id", "products.product_id", "promotions.promotion_id",
+      "orders.order_id", "order_items.order_item_id", "payments.payment_id", "deliveries.delivery_id",
+      "returns_refunds.return_id", "customer_feedback.feedback_id", "inventory_snapshots.inventory_snapshot_id",
+      "purchase_orders.purchase_order_id", "purchase_order_lines.purchase_order_line_id", "stock_movements.stock_movement_id"
+    ]);
+
+    const partial = {
+      service_zones: ["zone_id", "zone_name", "city"],
+      customers: ["customer_id", "first_name", "last_name", "email", "loyalty_tier"],
+      customer_addresses: ["address_id", "customer_id", "zone_id", "postal_code"],
+      stores: ["store_id", "zone_id", "store_name", "store_format"],
+      suppliers: ["supplier_id", "supplier_name", "country"],
+      product_categories: ["category_id", "category_name", "storage_type"],
+      products: ["product_id", "sku", "product_name", "list_price"],
+      promotions: ["promotion_id", "promo_name", "discount_pct", "channel"],
+      orders: ["order_id", "customer_id", "store_id", "order_datetime", "order_status"],
+      order_items: ["order_item_id", "order_id", "product_id", "requested_quantity"],
+      payments: ["payment_id", "order_id", "payment_method", "amount"],
+      deliveries: ["delivery_id", "order_id", "courier_partner", "delivery_status"],
+      returns_refunds: ["return_id", "order_id", "reason_code", "refund_amount"],
+      customer_feedback: ["feedback_id", "order_id", "rating", "nps_score"],
+      inventory_snapshots: ["inventory_snapshot_id", "snapshot_date", "store_id", "product_id", "closing_stock_units"],
+      purchase_orders: ["purchase_order_id", "supplier_id", "store_id", "order_date", "po_status"],
+      purchase_order_lines: ["purchase_order_line_id", "purchase_order_id", "product_id", "ordered_units"],
+      stock_movements: ["stock_movement_id", "store_id", "product_id", "movement_type", "quantity_change"]
+    };
+
+    const pkfk = {
+      service_zones: ["zone_id"],
+      customers: ["customer_id"],
+      customer_addresses: ["address_id", "customer_id", "zone_id"],
+      stores: ["store_id", "zone_id"],
+      suppliers: ["supplier_id"],
+      product_categories: ["category_id"],
+      products: ["product_id", "category_id", "supplier_id"],
+      promotions: ["promotion_id"],
+      orders: ["order_id", "customer_id", "address_id", "store_id"],
+      order_items: ["order_item_id", "order_id", "product_id", "promotion_id"],
+      payments: ["payment_id", "order_id"],
+      deliveries: ["delivery_id", "order_id"],
+      returns_refunds: ["return_id", "order_id"],
+      customer_feedback: ["feedback_id", "order_id"],
+      inventory_snapshots: ["inventory_snapshot_id", "store_id", "product_id"],
+      purchase_orders: ["purchase_order_id", "supplier_id", "store_id"],
+      purchase_order_lines: ["purchase_order_line_id", "purchase_order_id", "product_id"],
+      stock_movements: ["stock_movement_id", "store_id", "product_id"]
+    };
+
+    function el(name, attrs = {}) {
+      const node = document.createElementNS(NS, name);
+      for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+      return node;
+    }
+
+    function setViewBox() {
+      svg.setAttribute("viewBox", `${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`);
+      statusEl.textContent = `Zoom ${Math.round(initialViewBox.w / viewBox.w * 100)}%`;
+    }
+
+    function pointFromEvent(event) {
+      const pt = svg.createSVGPoint();
+      pt.x = event.clientX;
+      pt.y = event.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+
+    function labelLines(text) {
+      return String(text).split("\n");
+    }
+
+    function renderNode(id, node) {
+      const g = el("g", { class: `node ${node.type}${selectedId === id ? " selected" : ""}`, "data-id": id });
+      g.setAttribute("transform", `translate(${node.x} ${node.y})`);
+
+      if (node.type === "entity") {
+        g.appendChild(el("rect", { x: -node.w / 2, y: -node.h / 2, width: node.w, height: node.h }));
+      } else {
+        const w = node.w / 2;
+        const h = node.h / 2;
+        g.appendChild(el("polygon", { points: `0,${-h} ${w},0 0,${h} ${-w},0` }));
+      }
+
+      const lines = labelLines(node.label);
+      const lineHeight = node.type === "entity" ? 36 : 31;
+      const start = -((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((line, index) => {
+        const text = el("text", { x: 0, y: start + index * lineHeight });
+        text.textContent = line;
+        g.appendChild(text);
+      });
+
+      g.addEventListener("pointerdown", startDragNode);
+      g.addEventListener("dblclick", () => renameNode(id));
+      nodesLayer.appendChild(g);
+    }
+
+    function connectionPoint(node, target) {
+      const dx = target.x - node.x;
+      const dy = target.y - node.y;
+      if (node.type === "relationship") {
+        const denom = Math.abs(dx) / (node.w / 2) + Math.abs(dy) / (node.h / 2) || 1;
+        return { x: node.x + dx / denom, y: node.y + dy / denom };
+      }
+
+      const sx = Math.abs(dx) / (node.w / 2 || 1);
+      const sy = Math.abs(dy) / (node.h / 2 || 1);
+      const scale = 1 / Math.max(sx, sy, 1e-6);
+      return { x: node.x + dx * scale, y: node.y + dy * scale };
+    }
+
+    function renderEdge(entityId, relId, card) {
+      const entity = nodes[entityId];
+      const rel = nodes[relId];
+      const from = connectionPoint(entity, rel);
+      const to = connectionPoint(rel, entity);
+      edgesLayer.appendChild(el("line", { class: "edge", x1: from.x, y1: from.y, x2: to.x, y2: to.y }));
+
+      const lx = from.x * 0.72 + to.x * 0.28;
+      const ly = from.y * 0.72 + to.y * 0.28;
+      const text = el("text", { class: "cardinality", x: lx, y: ly });
+      text.textContent = card;
+      labelsLayer.appendChild(text);
+    }
+
+    function attrSide(entityId) {
+      const x = nodes[entityId].x;
+      if (x < 650) return "left";
+      if (x > 1600) return "right";
+      if (nodes[entityId].y < 520) return "top";
+      if (nodes[entityId].y > 1180) return "bottom";
+      return x < 1200 ? "left" : "right";
+    }
+
+    function renderAttributes() {
+      attrsLayer.replaceChildren();
+      const mode = document.getElementById("detailMode").value;
+      if (mode === "architecture") return;
+
+      Object.entries(attributes).forEach(([entityId, allAttrs]) => {
+        const list = mode === "pkfk" ? pkfk[entityId] : mode === "keys" ? partial[entityId] : allAttrs;
+        const entity = nodes[entityId];
+        const side = attrSide(entityId);
+        const cols = list.length > 7 ? 2 : 1;
+        const rowGap = mode === "all" ? 34 : 40;
+        const colGap = 190;
+        const rows = Math.ceil(list.length / cols);
+        const groupW = (cols - 1) * colGap;
+        let baseX = entity.x;
+        let baseY = entity.y;
+
+        if (side === "left") baseX = entity.x - entity.w / 2 - 210;
+        if (side === "right") baseX = entity.x + entity.w / 2 + 210;
+        if (side === "top") baseY = entity.y - entity.h / 2 - 95;
+        if (side === "bottom") baseY = entity.y + entity.h / 2 + 95;
+
+        list.forEach((name, index) => {
+          const col = index % cols;
+          const row = Math.floor(index / cols);
+          let x = baseX + (col * colGap - groupW / 2);
+          let y = baseY + (row - (rows - 1) / 2) * rowGap;
+          if (side === "top" || side === "bottom") {
+            x = entity.x + (col * colGap - groupW / 2) + (row % 2) * 26;
+            y = baseY + (row - (rows - 1) / 2) * rowGap;
+          }
+
+          const width = Math.max(100, Math.min(220, 8.2 * name.length + 46));
+          attrsLayer.appendChild(el("line", { class: "attribute-edge", x1: entity.x, y1: entity.y, x2: x, y2: y }));
+          const g = el("g", { class: "attribute" });
+          g.appendChild(el("ellipse", { cx: x, cy: y, rx: width / 2, ry: 18 }));
+          const text = el("text", { x, y });
+          text.textContent = name;
+          g.appendChild(text);
+          if (keys.has(`${entityId}.${name}`)) {
+            g.appendChild(el("line", { class: "key-underline", x1: x - Math.min(width * 0.26, 45), y1: y + 14, x2: x + Math.min(width * 0.26, 45), y2: y + 14 }));
+          }
+          attrsLayer.appendChild(g);
+        });
+      });
+    }
+
+    function render() {
+      edgesLayer.replaceChildren();
+      nodesLayer.replaceChildren();
+      labelsLayer.replaceChildren();
+
+      relations.forEach((r) => {
+        renderEdge(r.a, r.rel, r.ca);
+        renderEdge(r.b, r.rel, r.cb);
+      });
+
+      Object.entries(nodes).forEach(([id, node]) => renderNode(id, node));
+      renderAttributes();
+    }
+
+    function startDragNode(event) {
+      event.stopPropagation();
+      const id = event.currentTarget.dataset.id;
+      selectedId = id;
+      const p = pointFromEvent(event);
+      dragging = { id, dx: p.x - nodes[id].x, dy: p.y - nodes[id].y };
+      event.currentTarget.setPointerCapture(event.pointerId);
+      render();
+    }
+
+    function renameNode(id) {
+      const next = prompt("Label", nodes[id].label.replaceAll("\n", " "));
+      if (!next) return;
+      nodes[id].label = next.trim().replace(/\s+/g, "\n");
+      render();
+    }
+
+    svg.addEventListener("pointerdown", (event) => {
+      if (event.target.closest(".node")) return;
+      const p = pointFromEvent(event);
+      panning = { start: p, box: { ...viewBox } };
+      svg.classList.add("panning");
+      svg.setPointerCapture(event.pointerId);
+    });
+
+    svg.addEventListener("pointermove", (event) => {
+      if (dragging) {
+        const p = pointFromEvent(event);
+        nodes[dragging.id].x = p.x - dragging.dx;
+        nodes[dragging.id].y = p.y - dragging.dy;
+        render();
+        return;
+      }
+
+      if (panning) {
+        const p = pointFromEvent(event);
+        viewBox.x = panning.box.x + (panning.start.x - p.x);
+        viewBox.y = panning.box.y + (panning.start.y - p.y);
+        setViewBox();
+      }
+    });
+
+    svg.addEventListener("pointerup", () => {
+      dragging = null;
+      panning = null;
+      svg.classList.remove("panning");
+    });
+
+    svg.addEventListener("pointercancel", () => {
+      dragging = null;
+      panning = null;
+      svg.classList.remove("panning");
+    });
+
+    svg.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      const factor = event.deltaY > 0 ? 1.12 : 0.88;
+      zoomAt(pointFromEvent(event), factor);
+    }, { passive: false });
+
+    function zoomAt(point, factor) {
+      const nextW = Math.max(500, Math.min(4200, viewBox.w * factor));
+      const nextH = nextW * (viewBox.h / viewBox.w);
+      const rx = (point.x - viewBox.x) / viewBox.w;
+      const ry = (point.y - viewBox.y) / viewBox.h;
+      viewBox.x = point.x - rx * nextW;
+      viewBox.y = point.y - ry * nextH;
+      viewBox.w = nextW;
+      viewBox.h = nextH;
+      setViewBox();
+    }
+
+    function fitView() {
+      viewBox = { x: -20, y: 0, w: 2450, h: 1650 };
+      setViewBox();
+    }
+
+    function resetLayout() {
+      Object.keys(nodes).forEach((id) => {
+        nodes[id].x = defaults[id].x;
+        nodes[id].y = defaults[id].y;
+        nodes[id].label = defaults[id].label;
+      });
+      selectedId = null;
+      viewBox = { ...initialViewBox };
+      setViewBox();
+      render();
+    }
+
+    function download(name, content, type) {
+      const blob = new Blob([content], { type });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function svgMarkup() {
+      const clone = svg.cloneNode(true);
+      clone.setAttribute("xmlns", NS);
+      clone.setAttribute("width", "2400");
+      clone.setAttribute("height", "1650");
+      clone.setAttribute("viewBox", "0 0 2400 1650");
+      return `<?xml version="1.0" encoding="UTF-8"?>\n${clone.outerHTML}`;
+    }
+
+    function downloadPng() {
+      const markup = svgMarkup();
+      const img = new Image();
+      const blob = new Blob([markup], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 4800;
+        canvas.height = 3300;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((pngBlob) => {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(pngBlob);
+          a.download = "freshmart_er_canvas.png";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(a.href);
+        }, "image/png");
+      };
+      img.src = url;
+    }
+
+    document.getElementById("detailMode").addEventListener("change", render);
+    document.getElementById("zoomIn").addEventListener("click", () => zoomAt({ x: viewBox.x + viewBox.w / 2, y: viewBox.y + viewBox.h / 2 }, 0.82));
+    document.getElementById("zoomOut").addEventListener("click", () => zoomAt({ x: viewBox.x + viewBox.w / 2, y: viewBox.y + viewBox.h / 2 }, 1.18));
+    document.getElementById("fit").addEventListener("click", fitView);
+    document.getElementById("reset").addEventListener("click", resetLayout);
+    document.getElementById("downloadSvg").addEventListener("click", () => download("freshmart_er_canvas.svg", svgMarkup(), "image/svg+xml;charset=utf-8"));
+    document.getElementById("downloadPng").addEventListener("click", downloadPng);
+
+    setViewBox();
+    render();
+  </script>
+</body>
+</html>
